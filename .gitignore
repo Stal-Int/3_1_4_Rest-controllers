@@ -1,0 +1,15 @@
+# Java / Spring Boot
+target/
+*.class
+*.jar
+*.war
+
+# IDE
+.idea/
+*.iml
+
+# OS & Logs
+.DS_Store
+Thumbs.db
+*.log
+.env
