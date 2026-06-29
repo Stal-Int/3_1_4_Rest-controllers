@@ -1,5 +1,7 @@
 package com.example.restapp.service;
 
+import org.springframework.security.core.userdetails.UserDetails;
+import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -30,6 +32,15 @@ public class UserServiceImpl implements UserService {
         this.passwordEncoder = passwordEncoder;
     }
 
+    @Override
+    @Transactional(readOnly = true)
+    public UserDetails loadUserByUsername(String email) throws UsernameNotFoundException {
+        User user = userRepository.findByEmail(email);
+        if (user == null) {
+            throw new UsernameNotFoundException("User not found with email: " + email);
+        }
+        return user;
+    }
 
     @Override
     public List<User> getAllUsers() {
@@ -49,12 +60,27 @@ public class UserServiceImpl implements UserService {
     @Override
     @Transactional
     public void saveUser(User user) {
-        if (user.getRoles() == null || user.getRoles().isEmpty()) {
-            Role userRole = roleRepository.findByName("ROLE_USER");
-            if (userRole != null) {
-                user.setRoles(Collections.singleton(userRole));
+        Set<Role> managedRoles = new HashSet<>();
+
+        // Если роли переданы с фронтенда, привязываем их к реальным сущностям из БД
+        if (user.getRoles() != null && !user.getRoles().isEmpty()) {
+            for (Role role : user.getRoles()) {
+                Role dbRole = roleRepository.findByName(role.getName());
+                if (dbRole != null) {
+                    managedRoles.add(dbRole);
+                }
             }
         }
+
+        // Если ролей нет, ставим по умолчанию ROLE_USER
+        if (managedRoles.isEmpty()) {
+            Role userRole = roleRepository.findByName("ROLE_USER");
+            if (userRole != null) {
+                managedRoles.add(userRole);
+            }
+        }
+
+        user.setRoles(managedRoles);
         user.setPassword(passwordEncoder.encode(user.getPassword()));
         userRepository.save(user);
     }
@@ -79,8 +105,16 @@ public class UserServiceImpl implements UserService {
             existing.setPassword(passwordEncoder.encode(user.getPassword()));
         }
 
+        // ИСПРАВЛЕНО: Привязываем роли из JSON к реальным сущностям БД по их именам
         if (user.getRoles() != null && !user.getRoles().isEmpty()) {
-            existing.setRoles(user.getRoles());
+            Set<Role> managedRoles = new HashSet<>();
+            for (Role role : user.getRoles()) {
+                Role dbRole = roleRepository.findByName(role.getName());
+                if (dbRole != null) {
+                    managedRoles.add(dbRole);
+                }
+            }
+            existing.setRoles(managedRoles);
         }
 
         userRepository.save(existing);

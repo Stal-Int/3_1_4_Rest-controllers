@@ -3,7 +3,6 @@ package com.example.restapp.controller;
 import com.example.restapp.model.User;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
-import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -23,11 +22,9 @@ import java.util.Map;
 public class AdminRestController {
 
     private final UserService userService;
-    private final PasswordEncoder passwordEncoder;
 
-    public AdminRestController(UserService userService, PasswordEncoder passwordEncoder) {
+    public AdminRestController(UserService userService) {
         this.userService = userService;
-        this.passwordEncoder = passwordEncoder;
     }
 
     @GetMapping("/users")
@@ -41,12 +38,11 @@ public class AdminRestController {
         return user != null ? ResponseEntity.ok(user) : ResponseEntity.notFound().build();
     }
 
-    @PostMapping("users")
+    @PostMapping("/users")
     public ResponseEntity<?> create(@RequestBody User user) {
         try {
-            user.setPassword(passwordEncoder.encode(user.getPassword()));
             userService.saveUser(user);
-            return ResponseEntity.ok(userService.getUser(user.getId()));
+            return ResponseEntity.ok(user);
         } catch (Exception e) {
             return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
         }
@@ -56,18 +52,11 @@ public class AdminRestController {
     public ResponseEntity<?> updateUser(@PathVariable Long id, @RequestBody User userData) {
         try {
             User user = userService.getUser(id);
-            if (user == null) return ResponseEntity.notFound().build();
-
-            user.setUsername(userData.getUsername());
-            user.setName(userData.getName());
-            user.setAge(userData.getAge());
-            user.setEmail(userData.getEmail());
-
-            if (userData.getPassword() != null && userData.getPassword().isEmpty()) {
-                user.setPassword(passwordEncoder.encode(userData.getPassword()));
+            if (user == null) {
+                return ResponseEntity.notFound().build();
             }
-
-            userService.updateUser(user);
+            userData.setId(id);
+            userService.updateUser(userData);
             return ResponseEntity.ok(userService.getUser(id));
         } catch (Exception e) {
             return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
